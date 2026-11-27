@@ -70,8 +70,8 @@ describe("evaluate", () => {
   test("a Pokémon already over the cap is flagged as not usable", () => {
     const ev = evaluate(sp("garchomp"), { atk: 2, def: 14, hp: 12 }, { cp: 2600 });
     const g = ev.members[0].leagues.find((l) => l.league.id === "great")!;
-    expect(ev.currentLevels.length).toBe(0); // CP 2600 doesn't exist for these IVs → can't check
-    expect(g.usable).toBe(true);
+    expect(ev.currentLevels.length).toBe(0); // CP 2600 doesn't exist for these IVs, but it's still over 1500
+    expect(g.usable).toBe(false);
     const ev2 = evaluate(sp("garchomp"), { atk: 2, def: 14, hp: 12 }, { cp: 1600, hp: null });
     if (ev2.currentLevels.length) expect(ev2.members[0].leagues.find((l) => l.league.id === "great")!.usable).toBe(false);
   });

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { IvBars } from "./components/IvBars";
-import { MemberCard, Verdict } from "./components/Results";
+import { Results } from "./components/Results";
 import { SettingsSheet } from "./components/SettingsSheet";
 import { SpeciesPicker } from "./components/SpeciesPicker";
 import { Sprite } from "./components/Sprite";
 import { evaluate, type Settings } from "./lib/evaluate";
+import { fitIVs } from "./lib/fit";
 import { scanScreenshot, warmUpOcr } from "./lib/ocr";
 import { getSpecies, type IVs } from "./lib/pvp";
 import { formsOf } from "./lib/species-match";
@@ -21,6 +22,8 @@ interface Entry {
   hp: number | null;
   /** what we couldn't read automatically, to nudge the user */
   warnings: string[];
+  /** e.g. "Adjusted HP 11 → 13 to match CP and HP" */
+  note: string | null;
 }
 
 let nextId = 1;
@@ -55,6 +58,7 @@ export function App() {
       cp: null,
       hp: null,
       warnings: [],
+      note: null,
     }));
     setEntries((es) => [...es, ...fresh]);
     setSelected(fresh[0].id);
@@ -66,15 +70,26 @@ export function App() {
         const warnings: string[] = [];
         if (!r.species) warnings.push("species");
         if (!r.bars) warnings.push("ivs");
-        else if (r.bars.confidence < 0.5) warnings.push("ivs-unsure");
+        let ivs: IVs = r.bars ? { atk: r.bars.ivs[0], def: r.bars.ivs[1], hp: r.bars.ivs[2] } : { atk: 0, def: 0, hp: 0 };
+        let note: string | null = null;
+        // CP + HP pin the IVs down exactly; use them to correct a slightly-off bar reading.
+        if (r.species && r.bars) {
+          const fit = fitIVs(r.species, ivs, r.cp, r.hp);
+          if (fit && fit.changed.length) {
+            const names = { atk: "Attack", def: "Defense", hp: "HP" } as const;
+            note = `Adjusted ${fit.changed.map((k) => `${names[k]} ${ivs[k]} → ${fit.ivs[k]}`).join(", ")} to match CP ${r.cp ?? "?"} / ${r.hp ?? "?"} HP`;
+            ivs = fit.ivs;
+          }
+        }
         update(id, {
           status: "ready",
           speciesId: r.species?.id ?? null,
           speciesText: r.speciesText,
-          ivs: r.bars ? { atk: r.bars.ivs[0], def: r.bars.ivs[1], hp: r.bars.ivs[2] } : { atk: 0, def: 0, hp: 0 },
+          ivs,
           cp: r.cp,
           hp: r.hp,
           warnings,
+          note,
         });
       } catch (e) {
         console.error(e);
@@ -94,6 +109,7 @@ export function App() {
       cp: null,
       hp: null,
       warnings: [],
+      note: null,
     };
     setEntries((es) => [...es, e]);
     setSelected(e.id);
@@ -148,6 +164,10 @@ export function App() {
     [entry, species, settings],
   );
   const idx = entry ? entries.indexOf(entry) : -1;
+  const [editing, setEditing] = useState(false);
+  useEffect(() => setEditing(false), [selected]);
+  const mismatch = !!ev && !!(entry?.cp || entry?.hp) && !ev.currentLevels.length;
+  const needsEdit = !!entry && (!entry.thumb || entry.warnings.includes("ivs") || mismatch);
 
   const openPicker = () => {
     warmUpOcr();
@@ -183,7 +203,7 @@ export function App() {
         }}
       />
 
-      {entries.length > 0 && (
+      {entries.length > 1 && (
         <nav class="queue" aria-label="Screenshots">
           {entries.map((e) => {
             const sp = e.speciesId ? getSpecies(e.speciesId) : null;
@@ -235,89 +255,84 @@ export function App() {
       {entry && (
         <main class="detail" key={entry.id}>
           <section class="scan">
-            {entry.thumb && <img class="thumb" src={entry.thumb} alt="Screenshot" />}
-            <div class="scan-body">
-              {entry.status === "scanning" ? (
-                <div class="reading">
-                  <span class="spin" /> Reading screenshot…
-                </div>
-              ) : (
-                <>
-                  <button class={`species-btn ${species ? "" : "missing"}`} onClick={() => setPicking(true)}>
-                    {species ? (
-                      <>
-                        <Sprite species={species} size={40} />
-                        <span>{species.name}</span>
-                      </>
-                    ) : (
-                      <span>{entry.speciesText ? `“${entry.speciesText}”? Pick Pokémon` : "Pick Pokémon"}</span>
-                    )}
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-                      <path d="m6 9 6 6 6-6" />
-                    </svg>
-                  </button>
-                  {species && formsOf(species).length > 1 && (
-                    <div class="forms">
-                      {formsOf(species).map((f) => (
-                        <button key={f.id} class={f.id === species.id ? "on" : ""} onClick={() => update(entry.id, { speciesId: f.id })}>
-                          {f.name.match(/\((.*)\)/)?.[1] ?? "Normal"}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <div class="nums">
-                    <label>
-                      <span>CP</span>
-                      <input
-                        inputMode="numeric"
-                        placeholder="—"
-                        value={entry.cp ?? ""}
-                        onInput={(e) => update(entry.id, { cp: Number((e.target as HTMLInputElement).value) || null })}
-                      />
-                    </label>
-                    <label>
-                      <span>HP</span>
-                      <input
-                        inputMode="numeric"
-                        placeholder="—"
-                        value={entry.hp ?? ""}
-                        onInput={(e) => update(entry.id, { hp: Number((e.target as HTMLInputElement).value) || null })}
-                      />
-                    </label>
-                    {ev && (
-                      <div class="lvl">
-                        <span>Level</span>
-                        <b>{ev.currentLevels.length ? ev.currentLevels.join(" / ") : "?"}</b>
-                      </div>
-                    )}
+            <div class="scan-row">
+              {entry.thumb && <img class="thumb" src={entry.thumb} alt="Screenshot" />}
+              <div class="scan-body">
+                {entry.status === "scanning" ? (
+                  <div class="reading">
+                    <span class="spin" /> Reading screenshot…
                   </div>
-                </>
-              )}
+                ) : (
+                  <>
+                    <button class={`species-btn ${species ? "" : "missing"}`} onClick={() => setPicking(true)}>
+                      {species ? (
+                        <span>{species.name}</span>
+                      ) : (
+                        <span>{entry.speciesText ? `“${entry.speciesText}”? Pick Pokémon` : "Pick Pokémon"}</span>
+                      )}
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                        <path d="m6 9 6 6 6-6" />
+                      </svg>
+                    </button>
+                    <div class="facts">
+                      <span>CP {entry.cp ?? "?"}</span>
+                      <span>{entry.hp ?? "?"} HP</span>
+                      <span>Lv {ev?.currentLevels.length ? ev.currentLevels.join(" / ") : "?"}</span>
+                    </div>
+                    <button class="ivsummary" onClick={() => setEditing(!editing)} aria-expanded={editing}>
+                      {(["atk", "def", "hp"] as const).map((k) => (
+                        <span class={`ivpill ${entry.ivs[k] === 15 ? "max" : ""}`} key={k}>
+                          <i style={{ width: `${(entry.ivs[k] / 15) * 100}%` }} />
+                          <b>{entry.ivs[k]}</b>
+                        </span>
+                      ))}
+                      <span class="edit">{editing ? "Done" : "Edit"}</span>
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
+            {entry.status === "ready" && entry.note && <p class="note">{entry.note}</p>}
+            {entry.status === "ready" && mismatch && (
+              <p class="warn small">CP/HP don’t fit these IVs for {species?.name}. Check the numbers, IVs or form.</p>
+            )}
+            {entry.status === "ready" && (editing || needsEdit) && (
+              <div class="editor">
+                {species && formsOf(species).length > 1 && (
+                  <div class="forms">
+                    {formsOf(species).map((f) => (
+                      <button key={f.id} class={f.id === species.id ? "on" : ""} onClick={() => update(entry.id, { speciesId: f.id })}>
+                        {f.name.match(/\((.*)\)/)?.[1] ?? "Normal"}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div class="nums">
+                  <label>
+                    <span>CP</span>
+                    <input
+                      inputMode="numeric"
+                      placeholder="—"
+                      value={entry.cp ?? ""}
+                      onInput={(e) => update(entry.id, { cp: Number((e.target as HTMLInputElement).value) || null, note: null })}
+                    />
+                  </label>
+                  <label>
+                    <span>HP</span>
+                    <input
+                      inputMode="numeric"
+                      placeholder="—"
+                      value={entry.hp ?? ""}
+                      onInput={(e) => update(entry.id, { hp: Number((e.target as HTMLInputElement).value) || null, note: null })}
+                    />
+                  </label>
+                </div>
+                <IvBars ivs={entry.ivs} onChange={(ivs) => update(entry.id, { ivs, note: null })} />
+              </div>
+            )}
           </section>
 
-          {entry.status === "ready" && (
-            <section class="ivcard">
-              <div class="ivcard-head">
-                <h3>IVs</h3>
-                {entry.warnings.includes("ivs") && <span class="warn">Couldn’t find the bars. Set them here</span>}
-                {entry.warnings.includes("ivs-unsure") && <span class="warn">Double-check these</span>}
-              </div>
-              <IvBars ivs={entry.ivs} onChange={(ivs) => update(entry.id, { ivs })} />
-              {ev && (entry.cp || entry.hp) && !ev.currentLevels.length && (
-                <p class="warn small">CP/HP don’t match these IVs for {species?.name}. Check the IVs or the form.</p>
-              )}
-            </section>
-          )}
-
-          {ev && (
-            <>
-              <Verdict ev={ev} settings={settings} />
-              {ev.members.map((m) => (
-                <MemberCard m={m} key={m.species.id} />
-              ))}
-            </>
-          )}
+          {ev && <Results ev={ev} settings={settings} />}
 
           <div class="detail-actions">
             <button class="ghost" onClick={() => remove(entry.id)}>

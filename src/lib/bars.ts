@@ -24,13 +24,23 @@ const enum C {
   Grey = 3,
 }
 
-const near = (r: number, g: number, b: number, R: number, G: number, B: number, tol: number) =>
-  Math.abs(r - R) <= tol && Math.abs(g - G) <= tol && Math.abs(b - B) <= tol;
-
+// Classify by hue/saturation rather than exact RGB: iOS colour management (Display P3 → sRGB),
+// JPEG re-encoding and resizing all shift the exact values a little.
 function classify(r: number, g: number, b: number): C {
-  if (near(r, g, b, 242, 166, 76, 34)) return C.Orange;
-  if (near(r, g, b, 224, 126, 132, 30)) return C.Red;
-  if (near(r, g, b, 226, 226, 228, 9)) return C.Grey;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const v = max / 255;
+  const d = max - min;
+  const s = max ? d / max : 0;
+  if (s < 0.07) return v > 0.8 && v < 0.94 ? C.Grey : C.None;
+  if (v < 0.65) return C.None;
+  let h: number;
+  if (max === r) h = (((g - b) / d) % 6) * 60;
+  else if (max === g) h = ((b - r) / d + 2) * 60;
+  else h = ((r - g) / d + 4) * 60;
+  if (h < 0) h += 360;
+  if (h >= 18 && h <= 48 && s > 0.4) return C.Orange;
+  if ((h >= 335 || h <= 12) && s > 0.2 && s < 0.75) return C.Red;
   return C.None;
 }
 
@@ -113,9 +123,17 @@ export function readBars(img: RGBAImage): BarReading | null {
   const candidates = bands
     .filter((b) => b.length >= minThick && b.length < height * 0.03)
     .map((b) => {
-      const mid = b[b.length >> 1];
-      const x0 = Math.min(...b.map((r) => r.x0));
-      const x1 = Math.max(...b.map((r) => r.x1));
+      // Medians over the middle half of the band ignore the rounded ends and stray pixels.
+      const core = b.slice(Math.floor(b.length / 4), Math.ceil((b.length * 3) / 4));
+      const med = (xs: number[]) => [...xs].sort((p, q) => p - q)[xs.length >> 1];
+      const mid = {
+        ...b[b.length >> 1],
+        fillEnd: med(core.map((r) => r.fillEnd)),
+        red: core.reduce((n, r) => n + r.red, 0),
+        orange: core.reduce((n, r) => n + r.orange, 0),
+      };
+      const x0 = med(core.map((r) => r.x0));
+      const x1 = med(core.map((r) => r.x1));
       return { mid, x0, x1, y0: b[0].y, y1: b[b.length - 1].y };
     });
 
