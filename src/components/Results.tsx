@@ -3,25 +3,23 @@ import type { Evaluation, LeagueResult, MemberResult, Settings } from "../lib/ev
 import { formatPct } from "../lib/pvp";
 import { Sprite } from "./Sprite";
 
-async function copy(text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
+const lcFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 
-function CopyButton({ text, big = false }: { text: string; big?: boolean }) {
+export type Pick = { member: MemberResult; result: LeagueResult };
+export const pickKey = (p: Pick) => `${p.member.species.id}|${p.result.league.id}`;
+
+function CopyButton({ text }: { text: string }) {
   const [done, setDone] = useState(false);
   return (
     <button
-      class={`copy ${big ? "big" : ""} ${done ? "done" : ""}`}
-      onClick={async (e) => {
-        e.stopPropagation();
-        if (await copy(text)) {
+      class={`copy ${done ? "done" : ""}`}
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text);
           setDone(true);
           setTimeout(() => setDone(false), 1400);
+        } catch {
+          /* clipboard blocked */
         }
       }}
     >
@@ -31,107 +29,134 @@ function CopyButton({ text, big = false }: { text: string; big?: boolean }) {
   );
 }
 
-const TIER_LABEL = { legend: "Battle Legend", decent: "Close", skip: "" } as const;
-
-export function Verdict({ ev, settings }: { ev: Evaluation; settings: Settings }) {
-  const best = ev.best;
-  if (!best || !best.result.row) return null;
-  const { member, result } = best;
-  const legend = result.tier === "legend" && result.usable;
-  const others = ev.picks.filter((p) => p !== best).slice(0, 4);
+export function Verdict({ pick, isBest, settings }: { pick: Pick; isBest: boolean; settings: Settings }) {
+  const { member, result } = pick;
   const row = result.row!;
+  const legend = result.tier === "legend" && result.usable;
 
-  let title: string;
-  if (legend) title = `Invest: ${member.species.name}, ${result.league.name}`;
-  else if (result.tier === "decent" && result.usable) title = `Close, but under ${settings.legendAt}%`;
-  else title = "Not worth investing";
+  let eyebrow: string;
+  if (!isBest) eyebrow = "Selected";
+  else if (legend) eyebrow = "Battle Legend";
+  else if (result.tier === "decent" && result.usable) eyebrow = `Close, under ${settings.legendAt}%`;
+  else eyebrow = "Not worth investing";
 
   return (
     <section class={`verdict ${legend ? "legend" : result.tier}`}>
       <div class="verdict-top">
-        <Sprite species={member.species} size={64} />
-        <div>
-          <div class="eyebrow">{legend ? "Battle Legend" : "Verdict"}</div>
-          <h2>{title}</h2>
-          <p class="sub">
-            {member.species.name} · {result.league.short} #{row.rank} · {formatPct(row.pct)}%
-            {!result.usable && result.note ? ` · ${result.note}` : ""}
-          </p>
+        <Sprite species={member.species} size={56} />
+        <div class="verdict-text">
+          <div class="eyebrow">{eyebrow}</div>
+          <h2>
+            {member.species.name} <span class="in">in</span> {result.league.short}
+          </h2>
         </div>
       </div>
-      {result.nickname && <CopyButton text={result.nickname} big />}
-      {others.length > 0 && (
-        <div class="also">
-          <span>Also legend:</span>
-          {others.map((o) => (
-            <span class="chip" key={o.member.species.id + o.result.league.id}>
-              <b>{o.result.nickname}</b> {o.member.species.name}
-            </span>
-          ))}
+      <div class="verdict-stats">
+        <div>
+          <b>#{row.rank}</b>
+          <span>rank</span>
         </div>
+        <div>
+          <b>{formatPct(row.pct)}%</b>
+          <span>perfect</span>
+        </div>
+        <div>
+          <b>{row.level}</b>
+          <span>level</span>
+        </div>
+      </div>
+      {result.nickname && result.league.id !== "master" && <CopyButton text={result.nickname} />}
+    </section>
+  );
+}
+
+function LeagueRow({
+  r,
+  label,
+  selected,
+  onSelect,
+}: {
+  r: LeagueResult;
+  label: string;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const row = r.row!;
+  return (
+    <button class={`lrow ${r.league.id} t-${r.tier} ${selected ? "sel" : ""}`} onClick={onSelect}>
+      <span class="ldot" />
+      <span class="lname">{label}</span>
+      <span class="lsub">
+        Lv {row.level} · CP {row.cp}
+        {r.needsXL && <span class="xl">XL</span>}
+      </span>
+      <span class="lrank">#{row.rank}</span>
+      <span class="lpct">{formatPct(row.pct)}%</span>
+    </button>
+  );
+}
+
+export function MemberCard({
+  m,
+  selectedKey,
+  onSelect,
+}: {
+  m: MemberResult;
+  selectedKey: string | null;
+  onSelect: (p: Pick) => void;
+}) {
+  const ok = m.leagues.filter((r) => r.usable && r.row);
+  const out = m.leagues.filter((r) => !(r.usable && r.row));
+  // Leagues whose cap this Pokémon never reaches rank exactly like Master: show them as one row.
+  const merged = ok.filter((r) => r.uncapped);
+  const shown = ok.filter((r) => !r.uncapped);
+  const labelFor = (r: LeagueResult) =>
+    r.league.id === "master" && merged.length ? [...merged, r].map((x) => x.league.short).join(" · ") : r.league.short;
+  return (
+    <section class="member">
+      <header>
+        <Sprite species={m.species} size={40} />
+        <div>
+          <h3>{m.species.name}</h3>
+          <span class="mtag">{m.isSelf ? "As it is now" : m.final ? "Final evolution" : "Evolution"}</span>
+        </div>
+      </header>
+      {shown.map((r) => {
+        const p = { member: m, result: r };
+        return (
+          <LeagueRow
+            r={r}
+            label={labelFor(r)}
+            key={r.league.id}
+            selected={pickKey(p) === selectedKey}
+            onSelect={() => onSelect(p)}
+          />
+        );
+      })}
+      {out.length > 0 && (
+        <p class="ineligible">
+          Not eligible: {out.map((r) => `${r.league.short} (${lcFirst(r.note ?? "")})`).join(", ")}
+        </p>
       )}
     </section>
   );
 }
 
-function LeagueRow({ r }: { r: LeagueResult }) {
-  if (!r.row) {
-    return (
-      <div class={`lrow ${r.league.id} off`}>
-        <span class="lpill">{r.league.short}</span>
-        <span class="lnote">{r.note}</span>
-      </div>
-    );
-  }
-  const pct = r.row.pct;
-  // Visual bar: map 90–100% onto the full width so small differences are visible.
-  const w = Math.max(3, Math.min(100, ((pct - 90) / 10) * 100));
-  return (
-    <div class={`lrow ${r.league.id} ${r.usable ? "" : "off"} t-${r.tier}`}>
-      <span class="lpill">{r.league.short}</span>
-      <div class="lmain">
-        <div class="lstats">
-          <span class="lrank">
-            #{r.row.rank}
-            <small>/{r.total}</small>
-          </span>
-          <span class="lpct">{formatPct(pct)}%</span>
-        </div>
-        <div class="pbar">
-          <div style={{ width: `${w}%` }} />
-        </div>
-        <div class="lmeta">
-          {r.usable ? (
-            <>
-              <span>
-                Lv {r.row.level} · CP {r.row.cp}
-              </span>
-              {r.needsXL && <span class="xl">XL</span>}
-              {r.tier !== "skip" && <span class={`tier ${r.tier}`}>{TIER_LABEL[r.tier]}</span>}
-              {r.league.id !== "master" && r.nickname && <CopyButton text={r.nickname} />}
-            </>
-          ) : (
-            <span class="warn">{r.note}</span>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
+export function Results({ ev, settings }: { ev: Evaluation; settings: Settings }) {
+  const [selected, setSelected] = useState<string | null>(null);
+  const all: Pick[] = ev.members.flatMap((member) => member.leagues.map((result) => ({ member, result })));
+  const best = ev.best;
+  const current = all.find((p) => pickKey(p) === selected && p.result.usable && p.result.row) ?? best;
+  if (!current || !current.result.row) return null;
+  const currentKey = pickKey(current);
 
-export function MemberCard({ m }: { m: MemberResult }) {
   return (
-    <section class="member">
-      <header>
-        <Sprite species={m.species} size={44} />
-        <div>
-          <h3>{m.species.name}</h3>
-          <span class="mtag">{m.isSelf ? "This Pokémon" : m.final ? "Final evolution" : "Evolution"}</span>
-        </div>
-      </header>
-      {m.leagues.map((r) => (
-        <LeagueRow r={r} key={r.league.id} />
+    <>
+      <Verdict pick={current} isBest={!!best && currentKey === pickKey(best)} settings={settings} />
+      <h4 class="section-label">Every league</h4>
+      {ev.members.map((m) => (
+        <MemberCard m={m} key={m.species.id} selectedKey={currentKey} onSelect={(p) => setSelected(pickKey(p))} />
       ))}
-    </section>
+    </>
   );
 }

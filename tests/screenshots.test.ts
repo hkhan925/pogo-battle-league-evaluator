@@ -55,6 +55,19 @@ describe("screenshots", () => {
     expect(evaluate(s.species!, { atk, def, hp }, s).best!.result.nickname).toBe("G9-99.486");
   }, 30_000);
 
+  test("Munna (shadow) CP 883 / 143 HP → 3/15/13 at level 30, Little Cup ineligible", async () => {
+    const s = await scan("munna.png");
+    expect(s.species!.id).toBe("munna");
+    expect(s.cp).toBe(883);
+    expect(s.hp).toBe(143);
+    expect(s.bars.ivs).toEqual([3, 15, 13]);
+    const [atk, def, hp] = s.bars.ivs;
+    const ev = evaluate(s.species!, { atk, def, hp }, s);
+    expect(ev.currentLevels).toEqual([30]);
+    const lc = ev.members.find((m) => m.isSelf)!.leagues.find((l) => l.league.id === "little")!;
+    expect(lc.usable).toBe(false);
+  }, 30_000);
+
   test("Wailmer (CP scrolled off) still reads species, HP and IVs", async () => {
     const s = await scan("wailmer.png");
     expect(s.species!.id).toBe("wailmer");

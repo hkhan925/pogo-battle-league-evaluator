@@ -37,6 +37,8 @@ export interface LeagueResult {
   tier: Tier;
   nickname: string | null;
   needsXL: boolean;
+  /** the cap is never reached at the level cap, so this league ranks exactly like Master */
+  uncapped: boolean;
 }
 
 export interface MemberResult {
@@ -82,7 +84,10 @@ export function evaluate(
           let usable = !!row;
           let note: string | null = null;
           if (!row) note = "Over the cap even at level 1";
-          else if (cpNow !== null && cpNow > league.cap) {
+          else if (m.isSelf && obs.cp && obs.cp > league.cap) {
+            usable = false;
+            note = `Already CP ${obs.cp}`;
+          } else if (cpNow !== null && cpNow > league.cap) {
             usable = false;
             note = m.isSelf ? `Already CP ${cpNow}` : `Would evolve to CP ${cpNow}`;
           } else if (curLevel !== null && row.level < curLevel) {
@@ -99,6 +104,8 @@ export function evaluate(
             tier: row ? tierFor(row.pct, s) : "skip",
             nickname: row ? nickname(league, row.rank, row.pct) : null,
             needsXL: !!row && row.level > 40,
+            uncapped:
+              league.cap !== Infinity && cpAt(m.species, { atk: 15, def: 15, hp: 15 }, s.levelCap) <= league.cap,
           };
         },
       );
@@ -110,7 +117,7 @@ export function evaluate(
   const all = members.flatMap((member) => member.leagues.map((result) => ({ member, result })));
   const score = (x: (typeof all)[number]) =>
     (x.result.usable ? 1000 : 0) + (x.result.row?.pct ?? 0) - (x.result.league.id === "master" ? 0.001 : 0);
-  const sorted = [...all].filter((x) => x.result.row).sort((a, b) => score(b) - score(a));
+  const sorted = [...all].filter((x) => x.result.row && !x.result.uncapped).sort((a, b) => score(b) - score(a));
 
   const picks = sorted.filter((x) => x.result.usable && x.result.tier === "legend");
   // "Best" for the headline: prefer Great/Ultra (what nicknames are for), usable, highest %.
