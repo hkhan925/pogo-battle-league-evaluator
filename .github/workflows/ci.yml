@@ -1,0 +1,59 @@
+# Tests and builds the app. A push to main also publishes it to Cloudflare Pages
+# as the live site. Running the workflow by hand on any other branch publishes
+# that branch as a preview; pull requests never upload.
+# Without the Cloudflare secrets everything runs except the upload.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# A newer push to the same branch supersedes one still running. The event is in
+# the key so a preview started by hand doesn't cancel the pull request's checks.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # Also the subdomain: <project>.pages.dev.
+      PROJECT: pogo-battle-league-evaluator
+      DEPLOY: ${{ github.event_name != 'pull_request' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      # Type-checks and builds into dist/.
+      - run: npm run build
+
+      - name: Create the Pages project if this is the first deploy
+        if: env.DEPLOY == 'true' && env.CLOUDFLARE_API_TOKEN != ''
+        # Listed on its own line so a failed listing (a bad token) stops here
+        # instead of reading as "no such project".
+        run: |
+          projects=$(npx --yes wrangler@4 pages project list)
+          grep -qw "$PROJECT" <<< "$projects" \
+            || npx --yes wrangler@4 pages project create "$PROJECT" --production-branch=main
+
+      - name: Upload to Cloudflare Pages
+        if: env.DEPLOY == 'true' && env.CLOUDFLARE_API_TOKEN != ''
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        # The addresses go in the run's summary so nobody has to open the log.
+        run: |
+          set -o pipefail
+          npx --yes wrangler@4 pages deploy dist --project-name="$PROJECT" --branch="$BRANCH" \
+            | tee deploy.log
+          grep -oE 'https://[^ ]+\.pages\.dev' deploy.log | sort -u | sed 's/^/- /' \
+            >> "$GITHUB_STEP_SUMMARY" || true

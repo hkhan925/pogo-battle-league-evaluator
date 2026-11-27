@@ -32,11 +32,12 @@ npm run build      # → dist/
 
 ## Deploy (Cloudflare Pages)
 
-Connect the repo in Cloudflare Pages with build command `npm run build` and output directory `dist`,
-or from the CLI:
+`.github/workflows/ci.yml` tests and builds every push and pull request. A push to `main`
+publishes the live site at https://pogo-battle-league-evaluator.pages.dev (the Pages project is
+created on the first deploy). Running the workflow by hand on another branch publishes a preview.
 
-```sh
-npm run build && npx wrangler pages deploy
-```
+It needs two repository secrets (Settings → Secrets and variables → Actions):
+`CLOUDFLARE_API_TOKEN` (a token with *Cloudflare Pages: Edit*) and `CLOUDFLARE_ACCOUNT_ID`.
+Without them CI still runs, it just skips the upload.
 
-No secrets or API keys are needed.
+No app secrets or API keys are needed.
