@@ -1,0 +1,5 @@
+scratch/
+node_modules/
+dist/
+.wrangler/
+public/ocr/

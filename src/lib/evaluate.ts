@@ -1,0 +1,121 @@
+import {
+  LEAGUES,
+  cpAt,
+  family,
+  littleCupEligible,
+  nickname,
+  possibleLevels,
+  rankOf,
+  type IVs,
+  type League,
+  type RankRow,
+  type Species,
+} from "./pvp";
+
+export interface Settings {
+  /** max level you're willing to power up to: 40 (no XL), 41, 50, 51 (best buddy) */
+  levelCap: number;
+  /** IV floor for the ranking pool (0 = wild catch, 1 = good friend trade, …) */
+  ivFloor: number;
+  /** %perfect that counts as "Battle Legend" */
+  legendAt: number;
+}
+
+export const DEFAULT_SETTINGS: Settings = { levelCap: 50, ivFloor: 0, legendAt: 99 };
+
+export type Tier = "legend" | "decent" | "skip";
+
+export interface LeagueResult {
+  league: League;
+  row: RankRow | null;
+  total: number;
+  /** CP this form would have at the Pokémon's current level (if known) */
+  cpNow: number | null;
+  /** false when the Pokémon is already over the cap at its current level */
+  usable: boolean;
+  note: string | null;
+  tier: Tier;
+  nickname: string | null;
+  needsXL: boolean;
+}
+
+export interface MemberResult {
+  species: Species;
+  isSelf: boolean;
+  final: boolean;
+  stage: number;
+  leagues: LeagueResult[];
+}
+
+export interface Evaluation {
+  /** possible current levels of the scanned Pokémon */
+  currentLevels: number[];
+  members: MemberResult[];
+  /** best options worth investing in, best first */
+  picks: { member: MemberResult; result: LeagueResult }[];
+  best: { member: MemberResult; result: LeagueResult } | null;
+}
+
+export function tierFor(pct: number, s: Settings): Tier {
+  if (pct >= s.legendAt - 1e-9) return "legend";
+  if (pct >= s.legendAt - 2) return "decent";
+  return "skip";
+}
+
+export function evaluate(
+  sp: Species,
+  ivs: IVs,
+  obs: { cp?: number | null; hp?: number | null },
+  s: Settings = DEFAULT_SETTINGS,
+): Evaluation {
+  const currentLevels = possibleLevels(sp, ivs, obs.cp, obs.hp);
+  // Lowest consistent level is the most forgiving when it's ambiguous.
+  const curLevel = currentLevels.length ? currentLevels[0] : null;
+
+  const members: MemberResult[] = family(sp)
+    .filter((m) => m.reachable)
+    .map((m) => {
+      const leagues = LEAGUES.filter((l) => l.id !== "little" || littleCupEligible(m.species)).map(
+        (league): LeagueResult => {
+          const { row, total } = rankOf(m.species, ivs, league, s.levelCap, s.ivFloor);
+          const cpNow = curLevel !== null ? cpAt(m.species, ivs, curLevel) : null;
+          let usable = !!row;
+          let note: string | null = null;
+          if (!row) note = "Over the cap even at level 1";
+          else if (cpNow !== null && cpNow > league.cap) {
+            usable = false;
+            note = m.isSelf ? `Already CP ${cpNow}` : `Would evolve to CP ${cpNow}`;
+          } else if (curLevel !== null && row.level < curLevel) {
+            usable = false;
+            note = `Already past level ${row.level}`;
+          }
+          return {
+            league,
+            row,
+            total,
+            cpNow,
+            usable,
+            note,
+            tier: row ? tierFor(row.pct, s) : "skip",
+            nickname: row ? nickname(league, row.rank, row.pct) : null,
+            needsXL: !!row && row.level > 40,
+          };
+        },
+      );
+      return { species: m.species, isSelf: m.isSelf, final: m.final, stage: m.stage, leagues };
+    })
+    // Final evolutions first (that's where investment usually goes), then by stage.
+    .sort((a, b) => Number(b.final) - Number(a.final) || b.stage - a.stage);
+
+  const all = members.flatMap((member) => member.leagues.map((result) => ({ member, result })));
+  const score = (x: (typeof all)[number]) =>
+    (x.result.usable ? 1000 : 0) + (x.result.row?.pct ?? 0) - (x.result.league.id === "master" ? 0.001 : 0);
+  const sorted = [...all].filter((x) => x.result.row).sort((a, b) => score(b) - score(a));
+
+  const picks = sorted.filter((x) => x.result.usable && x.result.tier === "legend");
+  // "Best" for the headline: prefer Great/Ultra (what nicknames are for), usable, highest %.
+  const gu = sorted.filter((x) => x.result.usable && (x.result.league.id === "great" || x.result.league.id === "ultra"));
+  const best = picks[0] ?? gu[0] ?? sorted[0] ?? null;
+
+  return { currentLevels, members, picks, best };
+}
