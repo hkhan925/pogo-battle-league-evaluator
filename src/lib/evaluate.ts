@@ -42,6 +42,8 @@ export interface LeagueResult {
 }
 
 export interface MemberResult {
+  /** CP at the current level (a range when the level is ambiguous); null if the level is unknown */
+  cpRange: [number, number] | null;
   species: Species;
   isSelf: boolean;
   final: boolean;
@@ -109,7 +111,9 @@ export function evaluate(
           };
         },
       );
-      return { species: m.species, isSelf: m.isSelf, final: m.final, stage: m.stage, leagues };
+      const cps = currentLevels.map((l) => cpAt(m.species, ivs, l));
+      const cpRange: [number, number] | null = cps.length ? [Math.min(...cps), Math.max(...cps)] : null;
+      return { species: m.species, isSelf: m.isSelf, final: m.final, stage: m.stage, leagues, cpRange };
     })
     // Final evolutions first (that's where investment usually goes), then by stage.
     .sort((a, b) => Number(b.final) - Number(a.final) || b.stage - a.stage);

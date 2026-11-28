@@ -26,9 +26,6 @@ export function IvBars({ ivs, onChange }: { ivs: IVs; onChange: (v: IVs) => void
               <span class="ivval">{v}</span>
             </div>
             <div class="ivctl">
-              <button class="step" aria-label={`Lower ${label}`} onClick={() => set(key, v - 1)}>
-                −
-              </button>
               <div
                 class="track"
                 role="slider"
@@ -51,9 +48,6 @@ export function IvBars({ ivs, onChange }: { ivs: IVs; onChange: (v: IVs) => void
                 <i style={{ left: "33.333%" }} />
                 <i style={{ left: "66.666%" }} />
               </div>
-              <button class="step" aria-label={`Raise ${label}`} onClick={() => set(key, v + 1)}>
-                +
-              </button>
             </div>
           </div>
         );

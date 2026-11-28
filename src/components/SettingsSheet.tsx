@@ -47,7 +47,7 @@ export function SettingsSheet({
             { v: 51, label: "51" },
           ]}
         />
-        <p class="hint">40 = no XL candy. 50 = XL powered. 41 / 51 = with Best Buddy boost.</p>
+        <p class="hint">41 and 51 include the Best Buddy boost.</p>
 
         <label>Lowest possible IVs</label>
         <Seg
@@ -60,7 +60,7 @@ export function SettingsSheet({
             { v: 10, label: "Lucky" },
           ]}
         />
-        <p class="hint">Ranks are counted among IV spreads that are possible for how you got it. pogostat’s default is Wild.</p>
+        
 
         <label>Battle Legend at</label>
         <Seg
