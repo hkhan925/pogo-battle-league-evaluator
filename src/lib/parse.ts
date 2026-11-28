@@ -17,8 +17,9 @@ export function parseScreenshotText(top: string, middle: string, bottom: string)
   const cp = cpNums.length ? cpNums[cpNums.length - 1] : null;
 
   // HP: "125 / 125 HP"
-  const hpm = middle.match(/(\d{2,4})\s*[/|l1I]\s*(\d{2,4})\s*H/);
-  const hp = hpm ? Number(hpm[2]) : null;
+  // The slash is often misread ("62/7 62HP"), so take the number right before "HP".
+  const hpm = middle.match(/(\d{2,4})\s*H\s*P/);
+  const hp = hpm ? Number(hpm[1]) : null;
 
   // Name line: first non-empty line of the middle crop that isn't the HP line.
   const nameLine =

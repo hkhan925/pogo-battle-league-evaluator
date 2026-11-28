@@ -9,6 +9,8 @@ export interface Region {
   x0: number;
   x1: number;
   ink: Ink;
+  /** restrict OCR to these characters (the thin CP digits misread as l and / otherwise) */
+  whitelist?: string;
 }
 
 /**
@@ -17,7 +19,7 @@ export interface Region {
  * bottom: "This Garchomp was caught on…".
  */
 export const REGIONS: Region[] = [
-  { name: "top", y0: 0.025, y1: 0.1, x0: 0.1, x1: 0.9, ink: "light" },
+  { name: "top", y0: 0.035, y1: 0.1, x0: 0.2, x1: 0.72, ink: "light", whitelist: "CP0123456789" },
   { name: "middle", y0: 0.37, y1: 0.5, x0: 0.1, x1: 0.9, ink: "dark" },
   { name: "bottom", y0: 0.84, y1: 1, x0: 0, x1: 1, ink: "dark" },
 ];

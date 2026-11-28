@@ -59,6 +59,7 @@ export async function scanScreenshot(file: Blob): Promise<ScanResult> {
   try {
     const worker = await getWorker();
     for (const r of REGIONS) {
+      await worker.setParameters({ tessedit_char_whitelist: r.whitelist ?? "" });
       const bin = binarize(img, r) as { width: number; height: number; data: Uint8ClampedArray<ArrayBuffer> };
       const { data } = await worker.recognize(toCanvas(bin));
       texts[r.name] = data.text;

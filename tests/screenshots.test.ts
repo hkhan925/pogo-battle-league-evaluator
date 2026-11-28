@@ -25,6 +25,7 @@ async function scan(file: string) {
   const bars = readBars(img)!;
   const t: Record<string, string> = {};
   for (const r of REGIONS) {
+    await worker.setParameters({ tessedit_char_whitelist: r.whitelist ?? "" });
     const b = binarize(img, r);
     const png = await sharp(Buffer.from(b.data as Uint8ClampedArray), { raw: { width: b.width, height: b.height, channels: 4 } }).png().toBuffer();
     t[r.name] = (await worker.recognize(png)).data.text;
@@ -66,6 +67,16 @@ describe("screenshots", () => {
     expect(ev.currentLevels).toEqual([30]);
     const lc = ev.members.find((m) => m.isSelf)!.leagues.find((l) => l.league.id === "little")!;
     expect(lc.usable).toBe(false);
+  }, 30_000);
+
+  test("Munna CP 172 / 62 HP (thin CP digits, misread slash)", async () => {
+    const s = await scan("munna2.png");
+    expect(s.species!.id).toBe("munna");
+    expect(s.cp).toBe(172);
+    expect(s.hp).toBe(62);
+    expect(s.bars.ivs).toEqual([5, 14, 13]);
+    const [atk, def, hp] = s.bars.ivs;
+    expect(evaluate(s.species!, { atk, def, hp }, s).currentLevels.length).toBeGreaterThan(0);
   }, 30_000);
 
   test("Wailmer (CP scrolled off) still reads species, HP and IVs", async () => {

@@ -77,7 +77,7 @@ export function App() {
           const fit = fitIVs(r.species, ivs, r.cp, r.hp);
           if (fit && fit.changed.length) {
             const names = { atk: "Attack", def: "Defense", hp: "HP" } as const;
-            note = `Adjusted ${fit.changed.map((k) => `${names[k]} ${ivs[k]} → ${fit.ivs[k]}`).join(", ")} to match CP ${r.cp ?? "?"} / ${r.hp ?? "?"} HP`;
+            note = `${fit.changed.map((k) => `${names[k]} ${ivs[k]} → ${fit.ivs[k]}`).join(", ")} to fit CP/HP`;
             ivs = fit.ivs;
           }
         }
@@ -164,22 +164,31 @@ export function App() {
     [entry, species, settings],
   );
   const idx = entry ? entries.indexOf(entry) : -1;
-  const [editing, setEditing] = useState(false);
-  useEffect(() => setEditing(false), [selected]);
   const mismatch = !!ev && !!(entry?.cp || entry?.hp) && !ev.currentLevels.length;
-  const needsEdit = !!entry && (!entry.thumb || entry.warnings.includes("ivs") || mismatch);
+  const level = ev?.currentLevels.length ? ev.currentLevels.join(" / ") : "?";
 
   const openPicker = () => {
     warmUpOcr();
     fileInput.current?.click();
   };
 
+  const numField = (label: string, value: number | null, onSet: (v: number | null) => void) => (
+    <label class="field">
+      <span>{label}</span>
+      <input
+        inputMode="numeric"
+        placeholder="?"
+        value={value ?? ""}
+        onInput={(e) => onSet(Number((e.target as HTMLInputElement).value) || null)}
+      />
+    </label>
+  );
+
   return (
     <div class={`app ${dragging ? "dragging" : ""}`}>
       <header class="topbar">
         <button class="brand" onClick={() => setSelected(null)} aria-label="Home">
-          <img src="/icon.svg" alt="" />
-          <span>League Check</span>
+          League Check
         </button>
         <button class="icon-btn" onClick={() => setShowSettings(true)} aria-label="Settings">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -214,90 +223,44 @@ export function App() {
               </button>
             );
           })}
-          <button class="qitem add" onClick={openPicker} aria-label="Add screenshots">
-            +
-          </button>
         </nav>
       )}
 
       {!entry && (
         <main class="landing">
-          <div class="hero">
-            <h1>Is it worth keeping?</h1>
-            <p>Drop a Pokémon GO appraisal screenshot. You get its PvP rank in every league, for it and every evolution, plus a nickname ready to paste.</p>
-          </div>
-          <button class="dropzone" onClick={openPicker} onPointerEnter={warmUpOcr}>
-            <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="3" width="18" height="18" rx="4" />
-              <circle cx="9" cy="9" r="2" />
-              <path d="m21 15-4.5-4.5L7 20" />
+          <button class="drop" onClick={openPicker} onPointerEnter={warmUpOcr}>
+            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 5v14M5 12h14" />
             </svg>
-            <strong>Choose screenshots</strong>
-            <span>Pick one or a whole batch. Or drop / paste them here.</span>
+            <span>Add screenshots</span>
           </button>
           <button class="link" onClick={addManual}>
-            Enter IVs by hand instead
+            Enter IVs manually
           </button>
-          <ul class="how">
-            <li>
-              <b>1</b> Appraise the Pokémon in game and screenshot it
-            </li>
-            <li>
-              <b>2</b> Drop it here. The screenshot is read on your phone and never uploaded
-            </li>
-            <li>
-              <b>3</b> Copy the nickname and paste it in the game
-            </li>
-          </ul>
         </main>
       )}
 
       {entry && (
         <main class="detail" key={entry.id}>
-          <section class="scan">
-            <div class="scan-row">
-              {entry.thumb && <img class="thumb" src={entry.thumb} alt="Screenshot" />}
-              <div class="scan-body">
-                {entry.status === "scanning" ? (
-                  <div class="reading">
-                    <span class="spin" /> Reading screenshot…
-                  </div>
-                ) : (
-                  <>
-                    <button class={`species-btn ${species ? "" : "missing"}`} onClick={() => setPicking(true)}>
-                      {species ? (
-                        <span>{species.name}</span>
-                      ) : (
-                        <span>{entry.speciesText ? `“${entry.speciesText}”? Pick Pokémon` : "Pick Pokémon"}</span>
-                      )}
-                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-                        <path d="m6 9 6 6 6-6" />
-                      </svg>
-                    </button>
-                    <div class="facts">
-                      <span>CP {entry.cp ?? "?"}</span>
-                      <span>{entry.hp ?? "?"} HP</span>
-                      <span>Lv {ev?.currentLevels.length ? ev.currentLevels.join(" / ") : "?"}</span>
-                    </div>
-                    <button class="ivsummary" onClick={() => setEditing(!editing)} aria-expanded={editing}>
-                      {(["atk", "def", "hp"] as const).map((k) => (
-                        <span class={`ivpill ${entry.ivs[k] === 15 ? "max" : ""}`} key={k}>
-                          <i style={{ width: `${(entry.ivs[k] / 15) * 100}%` }} />
-                          <b>{entry.ivs[k]}</b>
-                        </span>
-                      ))}
-                      <span class="edit">{editing ? "Done" : "Edit"}</span>
-                    </button>
-                  </>
-                )}
-              </div>
+          <section class="card scan">
+            <div class="scan-head">
+              {entry.thumb && <img class="thumb" src={entry.thumb} alt="" />}
+              {entry.status === "scanning" ? (
+                <div class="reading">
+                  <span class="spin" /> Reading…
+                </div>
+              ) : (
+                <button class={`species-btn ${species ? "" : "missing"}`} onClick={() => setPicking(true)}>
+                  <span>{species ? species.name : entry.speciesText ? `“${entry.speciesText}”?` : "Pick Pokémon"}</span>
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </button>
+              )}
             </div>
-            {entry.status === "ready" && entry.note && <p class="note">{entry.note}</p>}
-            {entry.status === "ready" && mismatch && (
-              <p class="warn small">CP/HP don’t fit these IVs for {species?.name}. Check the numbers, IVs or form.</p>
-            )}
-            {entry.status === "ready" && (editing || needsEdit) && (
-              <div class="editor">
+
+            {entry.status === "ready" && (
+              <>
                 {species && formsOf(species).length > 1 && (
                   <div class="forms">
                     {formsOf(species).map((f) => (
@@ -307,40 +270,30 @@ export function App() {
                     ))}
                   </div>
                 )}
-                <div class="nums">
-                  <label>
-                    <span>CP</span>
-                    <input
-                      inputMode="numeric"
-                      placeholder="—"
-                      value={entry.cp ?? ""}
-                      onInput={(e) => update(entry.id, { cp: Number((e.target as HTMLInputElement).value) || null, note: null })}
-                    />
-                  </label>
-                  <label>
-                    <span>HP</span>
-                    <input
-                      inputMode="numeric"
-                      placeholder="—"
-                      value={entry.hp ?? ""}
-                      onInput={(e) => update(entry.id, { hp: Number((e.target as HTMLInputElement).value) || null, note: null })}
-                    />
-                  </label>
+                <div class="fields">
+                  {numField("CP", entry.cp, (cp) => update(entry.id, { cp, note: null }))}
+                  {numField("HP", entry.hp, (hp) => update(entry.id, { hp, note: null }))}
+                  <div class="field ro">
+                    <span>Level</span>
+                    <b>{level}</b>
+                  </div>
                 </div>
                 <IvBars ivs={entry.ivs} onChange={(ivs) => update(entry.id, { ivs, note: null })} />
-              </div>
+                {entry.note && <p class="note">{entry.note}</p>}
+                {mismatch && <p class="warn">CP and HP don’t fit these IVs</p>}
+              </>
             )}
           </section>
 
-          {ev && <Results ev={ev} settings={settings} />}
+          {ev && <Results ev={ev} level={level} key={`${species?.id}`} />}
 
-          <div class="detail-actions">
+          <div class="actions">
             <button class="ghost" onClick={() => remove(entry.id)}>
               Remove
             </button>
             {idx < entries.length - 1 ? (
               <button class="primary" onClick={() => setSelected(entries[idx + 1].id)}>
-                Next ({entries.length - idx - 1} left)
+                Next
               </button>
             ) : (
               <button class="primary" onClick={openPicker}>
@@ -348,9 +301,6 @@ export function App() {
               </button>
             )}
           </div>
-          <p class="footnote">
-            Level cap {settings.levelCap} · {settings.ivFloor ? `IV floor ${settings.ivFloor}` : "wild-catch IV pool"} · ranks by stat product like pogostat
-          </p>
         </main>
       )}
 
