@@ -1,6 +1,7 @@
 import { Fragment } from "preact";
 import { useState } from "preact/hooks";
 import type { Evaluation, LeagueResult, MemberResult } from "../lib/evaluate";
+import { hubPvpUrl } from "../lib/hub";
 import { formatPct } from "../lib/pvp";
 import { Sprite } from "./Sprite";
 
@@ -137,6 +138,12 @@ export function Results({ ev, level }: { ev: Evaluation; level: string }) {
     <>
       <section class="card">
         <EvolutionFlow members={ev.members} level={level} selected={member.species.id} onSelect={pickForm} />
+        <a class="hub-link" href={hubPvpUrl(member.species)} target="_blank" rel="noopener noreferrer">
+          {member.species.name} on GO Hub
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M7 17 17 7M9 7h8v8" />
+          </svg>
+        </a>
       </section>
 
       {current && current.row && (
