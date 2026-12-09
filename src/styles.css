@@ -797,3 +797,21 @@ input {
     opacity: 0.5;
   }
 }
+
+/* Pokémon GO Hub link under the evolution flow */
+.hub-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  text-decoration: none;
+}
+.hub-link:active {
+  color: var(--ink);
+}
