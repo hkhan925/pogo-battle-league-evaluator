@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { getSpecies, LEAGUES, rankOf, family, nickname, possibleLevels, formatPct } from "../src/lib/pvp";
-import { evaluate } from "../src/lib/evaluate";
+import { getSpecies, LEAGUES, rankOf, family, nickname, possibleLevels, formatPct, wantsHighIVs } from "../src/lib/pvp";
+import { DEFAULT_SETTINGS, evaluate } from "../src/lib/evaluate";
 
 const [LITTLE, GREAT, ULTRA, MASTER] = LEAGUES;
 const sp = (id: string) => getSpecies(id)!;
@@ -81,5 +81,37 @@ describe("evaluate", () => {
     const self = ev.members.find((m) => m.isSelf)!;
     expect(self.leagues.some((l) => l.league.id === "little")).toBe(true);
     expect(ev.members.map((m) => m.species.id)).toEqual(["wailord", "wailmer"]);
+  });
+});
+
+describe("Pokémon that want high IVs", () => {
+  const league = (id: string, ivs: [number, number, number], l: string, settings = DEFAULT_SETTINGS) =>
+    evaluate(sp(id), { atk: ivs[0], def: ivs[1], hp: ivs[2] }, {}, settings)
+      .members.find((m) => m.species.id === id)!
+      .leagues.find((r) => r.league.id === l)!;
+
+  test("a 0/14/14 Tinkaton is flagged in Ultra but not in Great or Master", () => {
+    expect(league("tinkaton", [0, 14, 14], "ultra").highIVs).toEqual({ atk: 13, def: 15, hp: 15 });
+    expect(league("tinkaton", [0, 14, 14], "great").highIVs).toBeNull();
+    expect(league("tinkaton", [0, 14, 14], "master").highIVs).toBeNull();
+  });
+
+  test("the best spread follows the level cap", () => {
+    expect(league("tinkaton", [0, 14, 14], "ultra", { ...DEFAULT_SETTINGS, levelCap: 51 }).highIVs).toEqual({ atk: 10, def: 15, hp: 15 });
+  });
+
+  test("no flag once the IVs are already Battle Legend", () => {
+    expect(league("tinkaton", [13, 15, 15], "ultra").highIVs).toBeNull();
+  });
+
+  test("ordinary low-attack Pokémon aren't flagged, even with an IV floor", () => {
+    expect(wantsHighIVs(sp("garchomp"), GREAT, 50)).toBe(false);
+    expect(wantsHighIVs(sp("kingambit"), ULTRA, 50)).toBe(false);
+    expect(league("garchomp", [15, 12, 12], "great", { ...DEFAULT_SETTINGS, ivFloor: 12 }).highIVs).toBeNull();
+  });
+
+  test("a near miss for low attack isn't flagged", () => {
+    // Mewtwo's Little Cup rank 1 is 15/15/13, but 0/1/0 is 99.6%.
+    expect(wantsHighIVs(sp("mewtwo"), LITTLE, 50)).toBe(false);
   });
 });

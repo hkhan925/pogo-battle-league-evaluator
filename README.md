@@ -15,6 +15,7 @@ Everything runs in the browser. Screenshots are never uploaded.
 | Species, CP, HP | On-device OCR (Tesseract, self-hosted under `/ocr/`). Species comes from “This Bisharp was caught…”, so nicknamed Pokémon still work; falls back to the name line. |
 | Corrections | Species picker (with form chips like Galarian/Alolan), CP/HP fields and draggable IV bars. |
 | Rank | Same method as pogostat/PvPoke: for each of the 4096 IV spreads, take the highest level (≤ level cap) that stays under the CP cap, rank by stat product (Atk × Def × floor(HP)). %perfect = stat product / rank 1. |
+| High IVs | Most Pokémon want low Attack in capped leagues. When no spread with 0–5 Attack reaches 99% (it only just gets to the CP cap at your level cap, like Tinkaton in Ultra), the league is tagged **High IVs** and shows the rank 1 Attack / Defense / HP, unless yours is already a Battle Legend. |
 | “Can I still use it?” | Current level is worked out from CP and/or HP. If an evolution would already be over the cap at that level, the league is marked unusable (e.g. “Would evolve to CP 1792”). |
 
 Settings (gear icon): level cap 40 / 41 / 50 / 51, IV floor (wild, trade, raid/egg, lucky), and the Battle Legend threshold.

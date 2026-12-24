@@ -146,6 +146,20 @@ export function rankOf(sp: Species, iv: IVs, league: League, levelCap: number, i
   return { row: t.byKey.get(key(iv)) ?? null, total: t.rows.length, best: t.rows[0] };
 }
 
+/** The game's `0attack` and `1attack` search filters together cover attack IVs 0–5. */
+const LOW_ATTACK_MAX = 5;
+const GOOD_PCT = 99;
+
+/**
+ * True when no low-attack spread gets close to rank 1, so the usual "low attack, high bulk" advice
+ * is wrong. Happens when a Pokémon only just reaches the CP cap at the level cap.
+ * Always judged on the full 0–15 pool: an IV floor would leave no low-attack spreads to compare.
+ */
+export function wantsHighIVs(sp: Species, league: League, levelCap: number): boolean {
+  const low = rankTable(sp, league, levelCap).rows.find((r) => r.iv.atk <= LOW_ATTACK_MAX);
+  return !low || low.pct < GOOD_PCT;
+}
+
 // ---------------------------------------------------------------------------
 // Evolution lines
 // ---------------------------------------------------------------------------
