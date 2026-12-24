@@ -2,8 +2,10 @@ import { Fragment } from "preact";
 import { useState } from "preact/hooks";
 import type { Evaluation, LeagueResult, MemberResult } from "../lib/evaluate";
 import { hubPvpUrl } from "../lib/hub";
-import { formatPct } from "../lib/pvp";
+import { formatPct, type Species } from "../lib/pvp";
+import { speciesRank } from "../lib/species-rank";
 import { Sprite } from "./Sprite";
+import { Strength } from "./Strength";
 
 const cpText = (r: [number, number] | null) => (r ? (r[0] === r[1] ? `${r[0]}` : `${r[0]}–${r[1]}`) : "?");
 
@@ -85,7 +87,17 @@ function EvolutionFlow({
   );
 }
 
-function LeagueTile({ r, selected, onSelect }: { r: LeagueResult; selected: boolean; onSelect: () => void }) {
+function LeagueTile({
+  species,
+  r,
+  selected,
+  onSelect,
+}: {
+  species: Species;
+  r: LeagueResult;
+  selected: boolean;
+  onSelect: () => void;
+}) {
   const row = r.row;
   const eligible = r.usable && !!row;
   if (!eligible || !row) {
@@ -98,7 +110,10 @@ function LeagueTile({ r, selected, onSelect }: { r: LeagueResult; selected: bool
   }
   return (
     <button class={`tile ${r.league.id} t-${r.tier} ${selected ? "on" : ""}`} onClick={onSelect} aria-pressed={selected}>
-      <span class="tile-league">{r.league.short}</span>
+      <span class="tile-head">
+        <span class="tile-league">{r.league.short}</span>
+        <Strength rank={speciesRank(species, r.league.id)} />
+      </span>
       <span class="tile-pct">
         {formatPct(row.pct)}
         <small>%</small>
@@ -129,6 +144,8 @@ export function Results({ ev, level }: { ev: Evaluation; level: string }) {
     [...usable].sort((a, b) => (b.row!.pct - a.row!.pct) || (a.league.id === "master" ? 1 : -1))[0] ??
     null;
 
+  const spRank = current && speciesRank(member.species, current.league.id);
+
   const pickForm = (id: string) => {
     setFormId(id);
     setLeagueId(null);
@@ -152,9 +169,20 @@ export function Results({ ev, level }: { ev: Evaluation; level: string }) {
             <span class={`league-chip ${current.league.id}`}>{current.league.name}</span>
             {current.tier === "legend" && <span class="legend-chip">Battle Legend</span>}
           </div>
+          <div class="species-rank">
+            <span>Pokémon rank</span>
+            <Strength rank={spRank} />
+            {spRank ? (
+              <b>
+                #{spRank.rank} <small>of {spRank.total}</small>
+              </b>
+            ) : (
+              <b class="none">Not ranked</b>
+            )}
+          </div>
           <div class="pick-stats">
             <div>
-              <span>Rank</span>
+              <span>IV rank</span>
               <b>#{current.row.rank}</b>
             </div>
             <div>
@@ -173,6 +201,7 @@ export function Results({ ev, level }: { ev: Evaluation; level: string }) {
       <div class="tiles">
         {leagues.map((r) => (
           <LeagueTile
+            species={member.species}
             r={r}
             key={r.league.id}
             selected={current?.league.id === r.league.id}

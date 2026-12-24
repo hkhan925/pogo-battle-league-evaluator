@@ -8,7 +8,8 @@
     "build": "node scripts/copy-ocr-assets.mjs && tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "gamemaster": "node scripts/build-gamemaster.mjs"
+    "gamemaster": "node scripts/build-gamemaster.mjs",
+    "rankings": "node scripts/build-rankings.mjs"
   },
   "dependencies": {
     "preact": "^11.2.0",
