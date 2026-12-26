@@ -6,6 +6,7 @@ import {
   nickname,
   possibleLevels,
   rankOf,
+  bestIVsAreHigh,
   type IVs,
   type League,
   type RankRow,
@@ -39,6 +40,8 @@ export interface LeagueResult {
   needsXL: boolean;
   /** the cap is never reached at the level cap, so this league ranks exactly like Master */
   uncapped: boolean;
+  /** rank 1 spread, set only when it is high across the board and these IVs aren't good enough */
+  highIVs: IVs | null;
 }
 
 export interface MemberResult {
@@ -81,7 +84,7 @@ export function evaluate(
     .map((m) => {
       const leagues = LEAGUES.filter((l) => l.id !== "little" || littleCupEligible(m.species)).map(
         (league): LeagueResult => {
-          const { row, total } = rankOf(m.species, ivs, league, s.levelCap, s.ivFloor);
+          const { row, total, best } = rankOf(m.species, ivs, league, s.levelCap, s.ivFloor);
           const cpNow = curLevel !== null ? cpAt(m.species, ivs, curLevel) : null;
           let usable = !!row;
           let note: string | null = null;
@@ -96,6 +99,7 @@ export function evaluate(
             usable = false;
             note = `Already past level ${row.level}`;
           }
+          const tier = row ? tierFor(row.pct, s) : "skip";
           return {
             league,
             row,
@@ -103,11 +107,16 @@ export function evaluate(
             cpNow,
             usable,
             note,
-            tier: row ? tierFor(row.pct, s) : "skip",
+            tier,
             nickname: row ? nickname(league, row.rank, row.pct) : null,
             needsXL: !!row && row.level > 40,
             uncapped:
               league.cap !== Infinity && cpAt(m.species, { atk: 15, def: 15, hp: 15 }, s.levelCap) <= league.cap,
+            // The best IVs in Master are always 15/15/15, so there it isn't worth flagging.
+            highIVs:
+              row && tier !== "legend" && league.id !== "master" && bestIVsAreHigh(m.species, league, s.levelCap)
+                ? best.iv
+                : null,
           };
         },
       );

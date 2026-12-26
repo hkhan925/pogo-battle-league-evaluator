@@ -118,7 +118,10 @@ function LeagueTile({
         {formatPct(row.pct)}
         <small>%</small>
       </span>
-      <span class="tile-rank">#{row.rank}</span>
+      <span class="tile-tags">
+        <span class="tile-rank">#{row.rank}</span>
+        {r.highIVs && <span class="tile-high">High IVs</span>}
+      </span>
       <span class="tile-meta">
         CP {row.cp} · Lv {row.level}
         {r.needsXL && <b class="xl">XL</b>}
@@ -194,6 +197,14 @@ export function Results({ ev, level }: { ev: Evaluation; level: string }) {
               <b>{current.row.level}</b>
             </div>
           </div>
+          {current.highIVs && (
+            <div class="high-ivs">
+              <span>Best IVs</span>
+              <b>
+                {current.highIVs.atk} / {current.highIVs.def} / {current.highIVs.hp}
+              </b>
+            </div>
+          )}
           {current.league.id !== "master" && current.nickname && <CopyNick text={current.nickname} />}
         </section>
       )}

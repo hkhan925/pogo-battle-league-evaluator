@@ -525,6 +525,19 @@ input {
   color: #fff;
 }
 
+/* Same red as a full bar in the appraisal */
+.high-ivs {
+  display: flex;
+  justify-content: space-between;
+  margin: -4px 0 16px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--red);
+}
+.high-ivs b {
+  font-variant-numeric: tabular-nums;
+}
+
 /* How good the species is in the league, apart from its IVs */
 .species-rank {
   display: flex;
@@ -644,8 +657,21 @@ input {
 .tile.t-skip .tile-pct {
   color: var(--muted);
 }
-.tile-rank {
+.tile-tags {
   margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tile-high {
+  font-size: 13px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 14%, transparent);
+}
+.tile-rank {
   font-size: 13px;
   font-weight: 700;
   padding: 2px 8px;
