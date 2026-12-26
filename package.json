@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "gamemaster": "node scripts/build-gamemaster.mjs",
-    "sprites": "node scripts/build-sprites.mjs"
+    "sprites": "node scripts/build-sprites.mjs",
+    "rankings": "node scripts/build-rankings.mjs"
   },
   "dependencies": {
     "preact": "^11.2.0",
