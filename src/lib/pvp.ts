@@ -155,7 +155,7 @@ const GOOD_PCT = 99;
  * is wrong. Happens when a Pokémon only just reaches the CP cap at the level cap.
  * Always judged on the full 0–15 pool: an IV floor would leave no low-attack spreads to compare.
  */
-export function wantsHighIVs(sp: Species, league: League, levelCap: number): boolean {
+export function bestIVsAreHigh(sp: Species, league: League, levelCap: number): boolean {
   const low = rankTable(sp, league, levelCap).rows.find((r) => r.iv.atk <= LOW_ATTACK_MAX);
   return !low || low.pct < GOOD_PCT;
 }

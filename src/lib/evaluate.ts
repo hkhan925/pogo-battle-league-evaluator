@@ -6,7 +6,7 @@ import {
   nickname,
   possibleLevels,
   rankOf,
-  wantsHighIVs,
+  bestIVsAreHigh,
   type IVs,
   type League,
   type RankRow,
@@ -40,7 +40,7 @@ export interface LeagueResult {
   needsXL: boolean;
   /** the cap is never reached at the level cap, so this league ranks exactly like Master */
   uncapped: boolean;
-  /** rank 1 spread, set only when this form wants high IVs across the board and these aren't good enough */
+  /** rank 1 spread, set only when it is high across the board and these IVs aren't good enough */
   highIVs: IVs | null;
 }
 
@@ -112,9 +112,9 @@ export function evaluate(
             needsXL: !!row && row.level > 40,
             uncapped:
               league.cap !== Infinity && cpAt(m.species, { atk: 15, def: 15, hp: 15 }, s.levelCap) <= league.cap,
-            // Master always wants 15/15/15, so there it isn't worth flagging.
+            // The best IVs in Master are always 15/15/15, so there it isn't worth flagging.
             highIVs:
-              row && tier !== "legend" && league.id !== "master" && wantsHighIVs(m.species, league, s.levelCap)
+              row && tier !== "legend" && league.id !== "master" && bestIVsAreHigh(m.species, league, s.levelCap)
                 ? best.iv
                 : null,
           };

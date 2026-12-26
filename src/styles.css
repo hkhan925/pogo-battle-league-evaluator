@@ -15,6 +15,7 @@
   --great: #2f6bff;
   --ultra: #e0a200;
   --master: #7c4dff;
+  --good: #1f9d55;
   --gold: #e9a400;
   --gold-bg: #fff6dc;
   --gold-ink: #7a5200;
@@ -36,6 +37,7 @@
     --great: #5b8cff;
     --ultra: #f2bd1d;
     --master: #9d7bff;
+    --good: #3cc47c;
     --gold: #f2bd1d;
     --gold-bg: #2a2310;
     --gold-ink: #f2cf63;
@@ -470,7 +472,8 @@ input {
   padding-left: 14px;
   border-left: 1px solid var(--line);
 }
-.pick-stats span {
+.pick-stats span,
+.species-rank > span:first-child {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -535,6 +538,61 @@ input {
   font-variant-numeric: tabular-nums;
 }
 
+/* How good the species is in the league, apart from its IVs */
+.species-rank {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.species-rank > span:first-child {
+  margin-right: auto;
+}
+.species-rank b {
+  font-size: 17px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.species-rank small {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.species-rank .none {
+  font-size: 14px;
+  color: var(--muted);
+}
+.pick.legend .species-rank {
+  border-color: color-mix(in srgb, var(--gold) 40%, transparent);
+}
+.strength {
+  --sc: var(--muted);
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  flex: none;
+}
+.strength.s3 {
+  --sc: var(--good);
+}
+.strength i {
+  width: 4px;
+  height: 14px;
+  border-radius: 1.5px;
+  background: var(--track);
+}
+.strength i:nth-child(1) {
+  height: 6px;
+}
+.strength i:nth-child(2) {
+  height: 10px;
+}
+.strength i.on {
+  background: var(--sc);
+}
+
 /* League tiles */
 .tiles {
   display: grid;
@@ -565,6 +623,12 @@ input {
 }
 .tile.on {
   border-color: var(--lc);
+}
+.tile-head {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 .tile-league {
   font-size: 12px;

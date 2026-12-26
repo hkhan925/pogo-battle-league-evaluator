@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { getSpecies, LEAGUES, rankOf, family, nickname, possibleLevels, formatPct, wantsHighIVs } from "../src/lib/pvp";
+import { getSpecies, LEAGUES, rankOf, family, nickname, possibleLevels, formatPct, bestIVsAreHigh } from "../src/lib/pvp";
 import { DEFAULT_SETTINGS, evaluate } from "../src/lib/evaluate";
 
 const [LITTLE, GREAT, ULTRA, MASTER] = LEAGUES;
@@ -84,7 +84,7 @@ describe("evaluate", () => {
   });
 });
 
-describe("Pokémon that want high IVs", () => {
+describe("leagues where the best IVs are high", () => {
   const league = (id: string, ivs: [number, number, number], l: string, settings = DEFAULT_SETTINGS) =>
     evaluate(sp(id), { atk: ivs[0], def: ivs[1], hp: ivs[2] }, {}, settings)
       .members.find((m) => m.species.id === id)!
@@ -105,13 +105,13 @@ describe("Pokémon that want high IVs", () => {
   });
 
   test("ordinary low-attack Pokémon aren't flagged, even with an IV floor", () => {
-    expect(wantsHighIVs(sp("garchomp"), GREAT, 50)).toBe(false);
-    expect(wantsHighIVs(sp("kingambit"), ULTRA, 50)).toBe(false);
+    expect(bestIVsAreHigh(sp("garchomp"), GREAT, 50)).toBe(false);
+    expect(bestIVsAreHigh(sp("kingambit"), ULTRA, 50)).toBe(false);
     expect(league("garchomp", [15, 12, 12], "great", { ...DEFAULT_SETTINGS, ivFloor: 12 }).highIVs).toBeNull();
   });
 
   test("a near miss for low attack isn't flagged", () => {
     // Mewtwo's Little Cup rank 1 is 15/15/13, but 0/1/0 is 99.6%.
-    expect(wantsHighIVs(sp("mewtwo"), LITTLE, 50)).toBe(false);
+    expect(bestIVsAreHigh(sp("mewtwo"), LITTLE, 50)).toBe(false);
   });
 });
