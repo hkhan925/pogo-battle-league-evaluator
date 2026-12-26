@@ -1,8 +1,7 @@
 import { useState } from "preact/hooks";
 import type { Species } from "../lib/pvp";
 
-const url = (dex: number) =>
-  `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${dex}.png`;
+const url = (dex: number) => `/sprites/${dex}.webp`;
 
 export function Sprite({ species, size = 48 }: { species: Species; size?: number }) {
   const [broken, setBroken] = useState<number | null>(null);
@@ -22,7 +21,6 @@ export function Sprite({ species, size = 48 }: { species: Species; size?: number
       height={size}
       src={url(species.dex)}
       alt=""
-      loading="lazy"
       onError={() => setBroken(species.dex)}
     />
   );

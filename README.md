@@ -21,6 +21,9 @@ Everything runs in the browser. Screenshots are never uploaded.
 Settings (gear icon): level cap 40 / 41 / 50 / 51, IV floor (wild, trade, raid/egg, lucky), and the Battle Legend threshold.
 
 Pokémon data comes from PvPoke’s open game master. Refresh it with `npm run gamemaster`.
+Pictures are PokeAPI's official artwork, shrunk and bundled in `public/sprites/`; run
+`npm run sprites` after a refresh to add any new ones.
+
 The league rankings are PvPoke’s too. CI fetches the latest on every deploy and once a week; `npm run rankings`
 refreshes the committed copy, which development and tests use.
 
